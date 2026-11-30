@@ -47,13 +47,14 @@ export const failure = (error: string, values?: Record<string, string>): FormSta
   values,
 });
 
-/** Teks opsional: string kosong disimpan sebagai null. */
+/** Teks opsional: kosong atau tidak terkirim (field tidak ditampilkan) disimpan sebagai null. */
 export const optionalText = (max: number) =>
   z
     .string()
     .trim()
     .max(max, `Maksimal ${max} karakter`)
-    .transform((v) => (v === "" ? null : v));
+    .optional()
+    .transform((v) => (v ? v : null));
 
 export const requiredText = (max: number) =>
   z.string().trim().min(1, "Wajib diisi").max(max, `Maksimal ${max} karakter`);
