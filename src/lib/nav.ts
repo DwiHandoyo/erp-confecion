@@ -10,7 +10,7 @@ export type NavItem = {
 
 export type NavSection = { label: string; items: NavItem[] };
 
-export const CURRENT_PHASE = 3;
+export const CURRENT_PHASE = 4;
 
 const OWNER_ADMIN: Role[] = ["OWNER", "ADMIN"];
 
@@ -33,7 +33,7 @@ export const NAV: NavSection[] = [
     label: "Gudang",
     items: [
       { label: "Stok Bahan Baku", href: "/gudang/stok", phase: 4 },
-      { label: "Pembelian Bahan", href: "/gudang/pembelian", phase: 4 },
+      { label: "Pembelian Bahan", href: "/gudang/pembelian", phase: 4, roles: OWNER_ADMIN },
     ],
   },
   {
