@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ERP Hubb Konveksi
 
-## Getting Started
+Aplikasi web internal untuk menggantikan Excel/Google Sheets Hubb Konveksi: proyek, produksi, gudang, pengiriman, penagihan, gaji mingguan, dan keuangan. Rencana lengkap ada di [PLAN.md](PLAN.md).
 
-First, run the development server:
+**Stack:** Next.js 16 (App Router) · TypeScript · Prisma 6 + PostgreSQL · Tailwind + shadcn/ui · login berbasis cookie (jose + bcrypt).
+
+## Menjalankan di komputer lokal
+
+Butuh Node.js 22+ dan Docker.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env        # lalu isi SESSION_SECRET dan SEED_OWNER_PASSWORD
+npm run db:up               # Postgres lokal di port 55440
+npm run db:migrate          # buat tabel
+npm run db:seed             # pengaturan awal, daftar pilihan, akun owner pertama
+npm run dev                 # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Login memakai `SEED_OWNER_EMAIL` dan `SEED_OWNER_PASSWORD` dari `.env`. Setelah masuk, ganti password lewat **Pengaturan › Pengguna**.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Perintah | Fungsi |
+|---|---|
+| `npm run dev` | Server development |
+| `npm run build` / `npm start` | Build & jalankan versi produksi |
+| `npm run typecheck` / `npm run lint` | Pemeriksaan kode |
+| `npm run db:migrate` | Buat migrasi baru dari `prisma/schema.prisma` |
+| `npm run db:seed` | Isi data awal (aman dijalankan berulang) |
+| `npm run db:studio` | Lihat isi database di browser |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Struktur
 
-## Learn More
+```
+prisma/schema.prisma          skema database (bertambah per fase)
+prisma/seed.ts                data awal (daftar pilihan dari dropdown Excel lama)
+src/proxy.ts                  arahkan ke /login bila belum punya sesi
+src/lib/dal.ts                requireUser / requireRole — WAJIB di setiap halaman & server action
+src/lib/nav.ts                menu + fase; CURRENT_PHASE menentukan menu yang aktif
+src/app/(app)/...             halaman setelah login
+src/app/login/                halaman login & logout
+src/app/api/health/           health check untuk Render
+```
 
-To learn more about Next.js, take a look at the following resources:
+**Role:** Owner (semua, termasuk kelola pengguna) · Admin (semua kecuali pengguna) · Produksi (proyek, produksi, gudang, pengiriman).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploy (Render + Supabase, paket gratis)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. **Supabase:** buat project baru (region Singapore). Ambil connection string **Session Pooler** (Project Settings › Database › Connect).
+2. **GitHub:** push repo ini.
+3. **Render:** New › Blueprint › pilih repo. `render.yaml` sudah mengatur build, health check, dan `SESSION_SECRET` acak. Isi `DATABASE_URL` dengan connection string dari langkah 1.
+4. Setelah deploy pertama, jalankan seed sekali dari komputer lokal ke database Supabase:
+   ```bash
+   DATABASE_URL="<session-pooler-url>" SEED_OWNER_EMAIL=... SEED_OWNER_PASSWORD=... npm run db:seed
+   ```
 
-## Deploy on Vercel
+Catatan paket gratis:
+- Render tertidur setelah 15 menit tanpa akses, jadi akses pertama sesudahnya lambat (±1 menit).
+- Supabase di-pause bila aktivitas 7 hari terlalu sedikit; bisa di-*Resume* dari dashboard.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**Pindah akun/hosting:** Supabase hanya dipakai sebagai Postgres biasa (tanpa Supabase Auth/Storage/RLS), jadi cukup:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+pg_dump --schema=public --no-owner --no-privileges "<url-lama>" > erp.sql
+psql "<url-baru>" < erp.sql
+```
+
+lalu ganti `DATABASE_URL` di Render.

@@ -1,0 +1,70 @@
+// Skema database ERP Hubb Konveksi.
+// Fase 0: pengguna, pengaturan perusahaan, dan daftar pilihan.
+// Tabel modul lain ditambahkan per fase (lihat PLAN.md bagian 3).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  PRODUKSI
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(ADMIN)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("users")
+}
+
+/// Satu baris saja (id = 1): profil perusahaan untuk kop Invoice/Surat Jalan dan aturan gaji.
+model Setting {
+  id                 Int      @id @default(1)
+  companyName        String   @default("Hubb Konveksi")
+  address            String?
+  district           String?
+  phone              String?
+  email              String?
+  ownerName          String?
+  bankName           String?
+  bankAccountName    String?
+  bankAccountNumber  String?
+  /// Logo sebagai data URI gambar (png/jpeg/webp), tanpa Storage.
+  logo               String?
+  invoiceTerms       String?
+  openingCashBalance Decimal  @default(0) @db.Decimal(15, 2)
+  /// Hari pertama periode gaji mingguan: 0 = Minggu ... 6 = Sabtu.
+  payrollWeekStart   Int      @default(1)
+  /// Hari pembayaran gaji: 0 = Minggu ... 6 = Sabtu.
+  payrollPayDay      Int      @default(6)
+  updatedAt          DateTime @updatedAt
+
+  @@map("settings")
+}
+
+/// Daftar pilihan yang bisa diatur pengguna (kain, warna, size, kategori OPEX, dll).
+model Lookup {
+  id        String   @id @default(cuid())
+  group     String
+  value     String
+  sortOrder Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@unique([group, value])
+  @@index([group, active, sortOrder])
+  @@map("lookups")
+}

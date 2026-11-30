@@ -1,0 +1,24 @@
+# Render Blueprint — ERP Hubb Konveksi (paket gratis, region Singapura).
+# Dashboard Render › New › Blueprint › pilih repo ini. Panduan: README.md bagian "Deploy".
+services:
+  - type: web
+    name: erp-hubb
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npx prisma migrate deploy && npm run build
+    startCommand: npm start
+    # Deploy dianggap gagal (versi lama tetap jalan) bila aplikasi/database tidak sehat.
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TZ
+        value: Asia/Jakarta
+      # Connection string Session Pooler Supabase — diisi manual di dashboard, tidak pernah di repo.
+      - key: DATABASE_URL
+        sync: false
+      # Dibuat acak oleh Render saat Blueprint pertama kali dibuat.
+      - key: SESSION_SECRET
+        generateValue: true
