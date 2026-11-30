@@ -10,7 +10,7 @@ export type NavItem = {
 
 export type NavSection = { label: string; items: NavItem[] };
 
-export const CURRENT_PHASE = 0;
+export const CURRENT_PHASE = 1;
 
 const OWNER_ADMIN: Role[] = ["OWNER", "ADMIN"];
 

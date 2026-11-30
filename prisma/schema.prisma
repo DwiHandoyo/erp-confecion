@@ -1,6 +1,6 @@
-// Skema database ERP Hubb Konveksi.
-// Fase 0: pengguna, pengaturan perusahaan, dan daftar pilihan.
-// Tabel modul lain ditambahkan per fase (lihat PLAN.md bagian 3).
+// Skema database ERP Hubb Konveksi (lihat PLAN.md bagian 3).
+// Konvensi: uang disimpan sebagai Int dalam Rupiah (tanpa desimal);
+// qty barang jadi Int, qty bahan baku Float (meter/kg bisa pecahan).
 
 generator client {
   provider = "prisma-client-js"
@@ -11,6 +11,8 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ───────────────────────────── Pengguna & pengaturan ─────────────────────────────
+
 enum Role {
   OWNER
   ADMIN
@@ -18,14 +20,15 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         Role     @default(ADMIN)
-  active       Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  role          Role           @default(ADMIN)
+  active        Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  tariffChanges TariffChange[]
 
   @@map("users")
 }
@@ -45,7 +48,9 @@ model Setting {
   /// Logo sebagai data URI gambar (png/jpeg/webp), tanpa Storage.
   logo               String?
   invoiceTerms       String?
-  openingCashBalance Decimal  @default(0) @db.Decimal(15, 2)
+  openingCashBalance Int      @default(0)
+  /// Tanggal saldo awal kas berlaku (transaksi sebelum tanggal ini diabaikan di Arus Kas).
+  openingCashDate    DateTime @default(now()) @db.Date
   /// Hari pertama periode gaji mingguan: 0 = Minggu ... 6 = Sabtu.
   payrollWeekStart   Int      @default(1)
   /// Hari pembayaran gaji: 0 = Minggu ... 6 = Sabtu.
@@ -67,4 +72,608 @@ model Lookup {
   @@unique([group, value])
   @@index([group, active, sortOrder])
   @@map("lookups")
+}
+
+/// Penomoran dokumen (CST-001, HUBB-0001/IX/26/0001, HUBB/SJ/10/25/0001, ...).
+model Counter {
+  key   String @id
+  value Int    @default(0)
+
+  @@map("counters")
+}
+
+// ───────────────────────────── Master data ─────────────────────────────
+
+model Customer {
+  id         String     @id @default(cuid())
+  code       String     @unique
+  name       String
+  pic        String?
+  phone      String?
+  email      String?
+  address    String?
+  notes      String?
+  active     Boolean    @default(true)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  projects   Project[]
+  deliveries Delivery[]
+  invoices   Invoice[]
+  payments   Payment[]
+
+  @@map("customers")
+}
+
+model Supplier {
+  id          String     @id @default(cuid())
+  code        String     @unique
+  name        String
+  category    String?
+  pic         String?
+  phone       String?
+  address     String?
+  bankName    String?
+  bankAccount String?
+  notes       String?
+  active      Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  purchases   Purchase[]
+
+  @@map("suppliers")
+}
+
+enum WageType {
+  BORONGAN
+  HARIAN
+}
+
+model Employee {
+  id           String        @id @default(cuid())
+  code         String        @unique
+  name         String
+  position     String?
+  wageType     WageType      @default(BORONGAN)
+  /// Upah per hari (karyawan harian).
+  dailyWage    Int           @default(0)
+  /// Upah lembur per jam.
+  overtimeRate Int           @default(0)
+  joinDate     DateTime?     @db.Date
+  phone        String?
+  bankName     String?
+  bankAccount  String?
+  notes        String?
+  active       Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  workLogs     WorkLog[]
+  attendances  Attendance[]
+  payrollLines PayrollLine[]
+
+  @@map("employees")
+}
+
+enum ServiceType {
+  CMT
+  FOB
+}
+
+model Product {
+  id           String        @id @default(cuid())
+  code         String        @unique
+  name         String
+  type         String?
+  mainFabric   String?
+  costPrice    Int?
+  sellPrice    Int?
+  service      ServiceType   @default(CMT)
+  notes        String?
+  active       Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  projectItems ProjectItem[]
+
+  @@map("products")
+}
+
+model Asset {
+  id           String    @id @default(cuid())
+  name         String
+  brand        String?
+  quantity     Int       @default(1)
+  price        Int       @default(0)
+  purchaseDate DateTime? @db.Date
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("assets")
+}
+
+model Material {
+  id            String         @id @default(cuid())
+  code          String         @unique
+  name          String
+  category      String?
+  unit          String         @default("pcs")
+  openingStock  Float          @default(0)
+  minStock      Float          @default(0)
+  lastPrice     Int            @default(0)
+  notes         String?
+  active        Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  moves         StockMove[]
+  purchaseItems PurchaseItem[]
+  projectCosts  ProjectCost[]
+  returns       Return[]
+
+  @@map("materials")
+}
+
+// ───────────────────────────── Proyek & produksi ─────────────────────────────
+
+enum ProjectStatus {
+  NEGOSIASI
+  WAITING_LIST
+  PRODUKSI
+  SELESAI
+  DIKIRIM
+}
+
+model Project {
+  id              String           @id @default(cuid())
+  code            String           @unique
+  customerId      String
+  customer        Customer         @relation(fields: [customerId], references: [id])
+  pic             String?
+  entryDate       DateTime         @db.Date
+  deadline        DateTime?        @db.Date
+  service         ServiceType      @default(CMT)
+  status          ProjectStatus    @default(WAITING_LIST)
+  /// Tarif jahit default per pcs untuk proyek ini.
+  sewingRate      Int              @default(0)
+  notes           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  items           ProjectItem[]
+  costs           ProjectCost[]
+  payments        Payment[]
+  invoiceProjects InvoiceProject[]
+  tariffChanges   TariffChange[]
+  expenses        Expense[]
+
+  @@index([customerId])
+  @@index([entryDate])
+  @@map("projects")
+}
+
+enum ItemProgress {
+  CUTTING
+  JAHIT
+  OBRAS
+  QC
+  FINISHING
+  SELESAI
+}
+
+model ProjectItem {
+  id            String         @id @default(cuid())
+  projectId     String
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  productId     String?
+  product       Product?       @relation(fields: [productId], references: [id])
+  name          String
+  fabric        String?
+  color         String?
+  size          String?
+  qty           Int
+  unitPrice     Int            @default(0)
+  /// Kosong = ikut tarif jahit proyek.
+  sewingRate    Int?
+  progress      ItemProgress   @default(CUTTING)
+  notes         String?
+  sortOrder     Int            @default(0)
+  cuttings      Cutting[]
+  workLogs      WorkLog[]
+  deliveryItems DeliveryItem[]
+  invoiceItems  InvoiceItem[]
+  returns       Return[]
+  tariffChanges TariffChange[]
+
+  @@index([projectId])
+  @@map("project_items")
+}
+
+enum CostCategory {
+  MATERIAL
+  LABOR
+  PACKAGING
+  OTHER
+}
+
+model ProjectCost {
+  id          String       @id @default(cuid())
+  projectId   String
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  date        DateTime     @db.Date
+  category    CostCategory
+  materialId  String?
+  material    Material?    @relation(fields: [materialId], references: [id])
+  description String
+  qty         Float
+  unit        String?
+  unitPrice   Int
+  total       Int
+  stockMove   StockMove?
+
+  @@index([projectId])
+  @@map("project_costs")
+}
+
+model TariffChange {
+  id            String       @id @default(cuid())
+  projectId     String
+  project       Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  projectItemId String?
+  projectItem   ProjectItem? @relation(fields: [projectItemId], references: [id], onDelete: SetNull)
+  oldRate       Int?
+  newRate       Int?
+  userId        String?
+  user          User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reason        String?
+  /// Jumlah laporan kerja belum dibayar yang ikut diperbarui.
+  updatedLogs   Int          @default(0)
+  createdAt     DateTime     @default(now())
+
+  @@index([projectId])
+  @@map("tariff_changes")
+}
+
+model Cutting {
+  id            String      @id @default(cuid())
+  projectItemId String
+  projectItem   ProjectItem @relation(fields: [projectItemId], references: [id], onDelete: Cascade)
+  date          DateTime    @db.Date
+  qty           Int
+  notes         String?
+  createdAt     DateTime    @default(now())
+
+  @@index([projectItemId])
+  @@index([date])
+  @@map("cuttings")
+}
+
+/// Laporan Kerja Harian: hasil kerja (pcs) yang menjadi dasar gaji borongan dan HPP tenaga.
+model WorkLog {
+  id            String       @id @default(cuid())
+  date          DateTime     @db.Date
+  employeeId    String
+  employee      Employee     @relation(fields: [employeeId], references: [id])
+  projectItemId String?
+  projectItem   ProjectItem? @relation(fields: [projectItemId], references: [id])
+  workType      String
+  qty           Int
+  rejectQty     Int          @default(0)
+  rate          Int
+  total         Int
+  notes         String?
+  /// Terisi saat gaji periode ini dibayar; setelah itu baris terkunci.
+  payrollId     String?
+  payroll       Payroll?     @relation(fields: [payrollId], references: [id])
+  createdAt     DateTime     @default(now())
+
+  @@index([date])
+  @@index([employeeId, date])
+  @@index([projectItemId])
+  @@map("work_logs")
+}
+
+model Attendance {
+  id            String   @id @default(cuid())
+  date          DateTime @db.Date
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id])
+  /// 1 = hadir penuh, 0.5 = setengah hari, 0 = tidak hadir.
+  days          Float    @default(1)
+  overtimeHours Float    @default(0)
+  mealAllowance Int      @default(0)
+  notes         String?
+  payrollId     String?
+  payroll       Payroll? @relation(fields: [payrollId], references: [id])
+
+  @@unique([employeeId, date])
+  @@index([date])
+  @@map("attendances")
+}
+
+enum ReturnAction {
+  PERBAIKAN
+  GANTI_BARU
+  REFUND
+}
+
+enum ReturnStatus {
+  MENUNGGU_BARANG
+  PROSES_PERBAIKAN
+  SELESAI
+  DIKIRIM_KEMBALI
+}
+
+model Return {
+  id            String       @id @default(cuid())
+  code          String       @unique
+  date          DateTime     @db.Date
+  projectItemId String
+  projectItem   ProjectItem  @relation(fields: [projectItemId], references: [id])
+  qty           Int
+  reason        String?
+  action        ReturnAction @default(PERBAIKAN)
+  /// Biaya perbaikan/ganti/refund; otomatis dicatat sebagai pengeluaran.
+  cost          Int          @default(0)
+  materialId    String?
+  material      Material?    @relation(fields: [materialId], references: [id])
+  materialQty   Float?
+  status        ReturnStatus @default(MENUNGGU_BARANG)
+  notes         String?
+  createdAt     DateTime     @default(now())
+  expense       Expense?
+  stockMove     StockMove?
+
+  @@map("returns")
+}
+
+// ───────────────────────────── Gudang ─────────────────────────────
+
+enum StockMoveType {
+  IN
+  OUT
+  ADJUST
+}
+
+model StockMove {
+  id             String        @id @default(cuid())
+  materialId     String
+  material       Material      @relation(fields: [materialId], references: [id])
+  date           DateTime      @db.Date
+  type           StockMoveType
+  /// IN/OUT selalu positif; ADJUST boleh negatif (selisih stok opname).
+  qty            Float
+  unitPrice      Int?
+  notes          String?
+  purchaseItemId String?       @unique
+  purchaseItem   PurchaseItem? @relation(fields: [purchaseItemId], references: [id], onDelete: Cascade)
+  projectCostId  String?       @unique
+  projectCost    ProjectCost?  @relation(fields: [projectCostId], references: [id], onDelete: Cascade)
+  returnId       String?       @unique
+  return         Return?       @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  createdAt      DateTime      @default(now())
+
+  @@index([materialId, date])
+  @@map("stock_moves")
+}
+
+model Purchase {
+  id         String         @id @default(cuid())
+  code       String         @unique
+  date       DateTime       @db.Date
+  supplierId String
+  supplier   Supplier       @relation(fields: [supplierId], references: [id])
+  notes      String?
+  createdAt  DateTime       @default(now())
+  items      PurchaseItem[]
+
+  @@index([date])
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  id         String     @id @default(cuid())
+  purchaseId String
+  purchase   Purchase   @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  materialId String
+  material   Material   @relation(fields: [materialId], references: [id])
+  qty        Float
+  unitPrice  Int
+  total      Int
+  stockMove  StockMove?
+
+  @@map("purchase_items")
+}
+
+// ───────────────────────────── Pengiriman & penagihan ─────────────────────────────
+
+enum DeliveryStatus {
+  DIKIRIM
+  DITERIMA
+}
+
+model Delivery {
+  id           String         @id @default(cuid())
+  code         String         @unique
+  customerId   String
+  customer     Customer       @relation(fields: [customerId], references: [id])
+  date         DateTime       @db.Date
+  driver       String?
+  receivedDate DateTime?      @db.Date
+  status       DeliveryStatus @default(DIKIRIM)
+  notes        String?
+  createdAt    DateTime       @default(now())
+  items        DeliveryItem[]
+
+  @@index([date])
+  @@map("deliveries")
+}
+
+model DeliveryItem {
+  id            String      @id @default(cuid())
+  deliveryId    String
+  delivery      Delivery    @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  projectItemId String
+  projectItem   ProjectItem @relation(fields: [projectItemId], references: [id])
+  qty           Int
+  receivedQty   Int?
+  rejectQty     Int         @default(0)
+  photoUrl      String?
+
+  @@map("delivery_items")
+}
+
+enum InvoiceStatus {
+  DRAFT
+  TERBIT
+}
+
+model Invoice {
+  id         String           @id @default(cuid())
+  code       String           @unique
+  customerId String
+  customer   Customer         @relation(fields: [customerId], references: [id])
+  date       DateTime         @db.Date
+  dueDate    DateTime?        @db.Date
+  cashback   Int              @default(0)
+  status     InvoiceStatus    @default(DRAFT)
+  notes      String?
+  createdAt  DateTime         @default(now())
+  items      InvoiceItem[]
+  projects   InvoiceProject[]
+  payments   Payment[]
+
+  @@index([date])
+  @@map("invoices")
+}
+
+/// Proyek yang ditagih di invoice ini, beserta DP yang dipotong (DP tiap proyek dipotong sekali).
+model InvoiceProject {
+  id         String  @id @default(cuid())
+  invoiceId  String
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  projectId  String
+  project    Project @relation(fields: [projectId], references: [id])
+  dpDeducted Int     @default(0)
+
+  @@unique([invoiceId, projectId])
+  @@map("invoice_projects")
+}
+
+model InvoiceItem {
+  id            String      @id @default(cuid())
+  invoiceId     String
+  invoice       Invoice     @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  projectItemId String
+  projectItem   ProjectItem @relation(fields: [projectItemId], references: [id])
+  qty           Int
+  unitPrice     Int
+  total         Int
+
+  @@map("invoice_items")
+}
+
+enum PaymentType {
+  DP
+  TERMIN
+  PELUNASAN
+  BONUS
+  LAINNYA
+}
+
+model Payment {
+  id         String      @id @default(cuid())
+  date       DateTime    @db.Date
+  customerId String
+  customer   Customer    @relation(fields: [customerId], references: [id])
+  projectId  String?
+  project    Project?    @relation(fields: [projectId], references: [id])
+  invoiceId  String?
+  invoice    Invoice?    @relation(fields: [invoiceId], references: [id])
+  type       PaymentType
+  amount     Int
+  method     String?
+  notes      String?
+  createdAt  DateTime    @default(now())
+
+  @@index([date])
+  @@map("payments")
+}
+
+// ───────────────────────────── Keuangan & gaji ─────────────────────────────
+
+enum ExpenseSource {
+  MANUAL
+  PAYROLL
+  RETUR
+}
+
+model Expense {
+  id          String        @id @default(cuid())
+  date        DateTime      @db.Date
+  category    String
+  description String
+  amount      Int
+  projectId   String?
+  project     Project?      @relation(fields: [projectId], references: [id])
+  source      ExpenseSource @default(MANUAL)
+  payrollId   String?
+  payroll     Payroll?      @relation(fields: [payrollId], references: [id], onDelete: Cascade)
+  returnId    String?       @unique
+  return      Return?       @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  createdAt   DateTime      @default(now())
+
+  @@index([date])
+  @@map("expenses")
+}
+
+enum PayrollStatus {
+  DRAFT
+  DIBAYAR
+}
+
+model Payroll {
+  id          String        @id @default(cuid())
+  code        String        @unique
+  periodStart DateTime      @db.Date
+  periodEnd   DateTime      @db.Date
+  payDate     DateTime?     @db.Date
+  status      PayrollStatus @default(DRAFT)
+  notes       String?
+  createdAt   DateTime      @default(now())
+  lines       PayrollLine[]
+  workLogs    WorkLog[]
+  attendances Attendance[]
+  expenses    Expense[]
+
+  @@map("payrolls")
+}
+
+model PayrollLine {
+  id             String   @id @default(cuid())
+  payrollId      String
+  payroll        Payroll  @relation(fields: [payrollId], references: [id], onDelete: Cascade)
+  employeeId     String
+  employee       Employee @relation(fields: [employeeId], references: [id])
+  pieceQty       Int      @default(0)
+  pieceAmount    Int      @default(0)
+  days           Float    @default(0)
+  dailyAmount    Int      @default(0)
+  overtimeHours  Float    @default(0)
+  overtimeAmount Int      @default(0)
+  mealAmount     Int      @default(0)
+  allowance      Int      @default(0)
+  deduction      Int      @default(0)
+  total          Int      @default(0)
+  notes          String?
+
+  @@unique([payrollId, employeeId])
+  @@map("payroll_lines")
+}
+
+model Budget {
+  id       String @id @default(cuid())
+  year     Int
+  month    Int
+  category String
+  amount   Int
+
+  @@unique([year, month, category])
+  @@map("budgets")
 }

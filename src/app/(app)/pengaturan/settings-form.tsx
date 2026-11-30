@@ -25,6 +25,7 @@ export type SettingsValues = {
   bankAccountNumber: string;
   invoiceTerms: string;
   openingCashBalance: string;
+  openingCashDate: string;
   payrollWeekStart: string;
   payrollPayDay: string;
   logo: string;
@@ -142,8 +143,9 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
           <CardTitle className="text-base">Keuangan & gaji</CardTitle>
           <CardDescription>Gaji dihitung per minggu, mulai hari yang dipilih.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3">
+        <CardContent className="grid gap-4 sm:grid-cols-2">
           {text("openingCashBalance", "Saldo awal kas (Rp)", { type: "number", min: 0, step: 1 })}
+          {text("openingCashDate", "Saldo awal per tanggal", { type: "date", required: true })}
           {(["payrollWeekStart", "payrollPayDay"] as const).map((name) => (
             <div key={name} className="space-y-1.5">
               <Label htmlFor={name}>{name === "payrollWeekStart" ? "Minggu gaji dimulai" : "Hari gajian"}</Label>

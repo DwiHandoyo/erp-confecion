@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { requireRole } from "@/lib/dal";
+import { toInputDate } from "@/lib/dates";
 import { getSettings } from "@/lib/settings";
 import { SettingsForm, type SettingsValues } from "./settings-form";
 
@@ -21,7 +22,8 @@ export default async function SettingsPage() {
     bankAccountName: s.bankAccountName ?? "",
     bankAccountNumber: s.bankAccountNumber ?? "",
     invoiceTerms: s.invoiceTerms ?? "",
-    openingCashBalance: s.openingCashBalance.toFixed(0),
+    openingCashBalance: String(s.openingCashBalance),
+    openingCashDate: toInputDate(s.openingCashDate),
     payrollWeekStart: String(s.payrollWeekStart),
     payrollPayDay: String(s.payrollPayDay),
     logo: s.logo ?? "",

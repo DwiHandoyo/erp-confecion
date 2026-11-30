@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/dal";
-import { type FormState, formValues, invalid, optionalText, requiredText, success } from "@/lib/form";
+import { parseDate } from "@/lib/dates";
+import { type FormState, dateString, formValues, invalid, money, optionalText, requiredText, success } from "@/lib/form";
 import { LOGO_MAX_CHARS, LOGO_PATTERN } from "@/lib/logo";
 
 const day = z.coerce.number().int().min(0).max(6);
@@ -20,7 +21,8 @@ const schema = z.object({
   bankAccountName: optionalText(100),
   bankAccountNumber: optionalText(50),
   invoiceTerms: optionalText(3000),
-  openingCashBalance: z.coerce.number({ message: "Harus berupa angka" }).min(0).max(1e13),
+  openingCashBalance: money(),
+  openingCashDate: dateString,
   payrollWeekStart: day,
   payrollPayDay: day,
   logo: z
@@ -36,11 +38,8 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
   const parsed = schema.safeParse(values);
   if (!parsed.success) return invalid(parsed.error, values);
 
-  await db.setting.upsert({
-    where: { id: 1 },
-    update: parsed.data,
-    create: { id: 1, ...parsed.data },
-  });
+  const data = { ...parsed.data, openingCashDate: parseDate(parsed.data.openingCashDate) };
+  await db.setting.upsert({ where: { id: 1 }, update: data, create: { id: 1, ...data } });
   revalidatePath("/", "layout");
   return success("Pengaturan disimpan.");
 }

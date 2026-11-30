@@ -58,5 +58,40 @@ export const optionalText = (max: number) =>
 export const requiredText = (max: number) =>
   z.string().trim().min(1, "Wajib diisi").max(max, `Maksimal ${max} karakter`);
 
+/** Rupiah / qty bulat ≥ 0. Kosong = 0. */
+export const money = (max = 2_000_000_000) =>
+  z.preprocess(
+    (v) => (typeof v === "string" ? v.replace(/[.\s]/g, "").replace(",", ".") : v),
+    z.coerce
+      .number({ message: "Harus berupa angka" })
+      .int("Harus bilangan bulat")
+      .min(0, "Tidak boleh negatif")
+      .max(max, "Terlalu besar"),
+  );
+
+/** Angka bulat opsional: kosong = null. */
+export const optionalInt = (max = 2_000_000_000) =>
+  z.preprocess(
+    (v) => {
+      const s = typeof v === "string" ? v.replace(/[.\s]/g, "") : v;
+      return s === "" || s == null ? null : s;
+    },
+    z.coerce.number({ message: "Harus berupa angka" }).int("Harus bilangan bulat").min(0).max(max).nullable(),
+  );
+
+/** Qty bahan (boleh desimal, pakai titik atau koma). */
+export const decimal = (min = 0) =>
+  z.preprocess(
+    (v) => (typeof v === "string" ? v.trim().replace(",", ".") : v),
+    z.coerce.number({ message: "Harus berupa angka" }).min(min, `Minimal ${min}`).max(1e9),
+  );
+
+export const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal wajib diisi");
+export const optionalDate = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^\d{4}-\d{2}-\d{2}$/.test(v), "Format tanggal salah")
+  .transform((v) => (v === "" ? null : v));
+
 export const isUniqueViolation = (e: unknown) =>
   typeof e === "object" && e !== null && "code" in e && (e as { code: string }).code === "P2002";
