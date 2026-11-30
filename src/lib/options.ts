@@ -36,6 +36,36 @@ export async function materialOptions(): Promise<(Option & { unit: string; price
   return rows.map((m) => ({ value: m.id, label: `${m.name} (${m.unit})`, unit: m.unit, price: m.lastPrice }));
 }
 
+export type ItemOption = Option & { rate: number; qty: number; projectId: string; customerId: string };
+
+/** Item proyek yang masih berjalan (bukan negosiasi/selesai/dikirim), ditambah item yang sedang dipakai. */
+export async function projectItemOptions(includeIds: string[] = []): Promise<ItemOption[]> {
+  const items = await db.projectItem.findMany({
+    where: {
+      OR: [{ project: { status: { in: ["WAITING_LIST", "PRODUKSI"] } } }, { id: { in: includeIds } }],
+    },
+    include: { project: { select: { id: true, code: true, sewingRate: true, customerId: true } } },
+    orderBy: [{ project: { entryDate: "desc" } }, { sortOrder: "asc" }],
+  });
+  return items.map((i) => ({
+    value: i.id,
+    label: itemLabel(i, i.project.code),
+    rate: i.sewingRate ?? i.project.sewingRate,
+    qty: i.qty,
+    projectId: i.project.id,
+    customerId: i.project.customerId,
+  }));
+}
+
+/** "HUBB-0003 · Dexter Hitam · Toyobo/Hitam/S (72 pcs)" */
+export function itemLabel(
+  i: { name: string; fabric: string | null; color: string | null; size: string | null; qty: number },
+  projectCode: string,
+) {
+  const variant = [i.fabric, i.color, i.size].filter(Boolean).join("/");
+  return `${projectCode.split("/")[0]} · ${i.name}${variant ? ` · ${variant}` : ""} (${i.qty} pcs)`;
+}
+
 export async function productOptions(): Promise<(Option & { price: number | null; fabric: string | null })[]> {
   const rows = await db.product.findMany({ where: { active: true }, orderBy: { name: "asc" } });
   return rows.map((p) => ({ value: p.id, label: p.name, price: p.sellPrice, fabric: p.mainFabric }));
