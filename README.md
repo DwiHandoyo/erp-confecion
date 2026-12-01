@@ -45,6 +45,31 @@ Login memakai `SEED_OWNER_EMAIL` dan `SEED_OWNER_PASSWORD` dari `.env`. Setelah 
 | `npm run db:studio` | Lihat isi database di browser |
 | `npm run import:excel -- "<folder>"` | Import data dari Excel lama (lihat di bawah) |
 
+## Testing
+
+**1. Pemeriksaan kode** (cepat, tanpa database):
+
+```bash
+npm run typecheck
+npm run lint
+```
+
+**2. Uji end-to-end di browser** — semua alur dari login, proyek, produksi, gudang, invoice, gaji,
+sampai dashboard (121 cek, ±1,5 menit). Butuh Docker (`npm run db:up`) dan Google Chrome.
+
+```bash
+npm run build          # wajib setiap kali kode berubah
+npm run test:e2e       # semua fase
+npm run test:e2e -- 5  # tampilkan hasil mulai fase 5 saja
+```
+
+Uji memakai database terpisah `erp_test` yang dikosongkan setiap kali dijalankan, dan server di port
+3100 — data development di `.env` tidak tersentuh. Pakai Edge: `E2E_BROWSER=msedge npm run test:e2e`.
+Skenario per fase ada di `e2e/fase0.mjs` … `e2e/fase7.mjs` (semua nama & angka fiktif);
+screenshot tersimpan di `e2e/screenshots/`.
+
+**3. Coba manual** — `npm run dev`, buka http://localhost:3000, login dengan akun owner dari `.env`.
+
 ## Struktur
 
 ```
