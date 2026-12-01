@@ -19,7 +19,15 @@ import { formatRupiah } from "@/lib/format";
 import { COST_LABEL, PROGRESS_LABEL, PROJECT_STATUS_LABEL, SERVICE_LABEL, toOptions } from "@/lib/labels";
 import { lookupOptions, materialOptions } from "@/lib/options";
 import { getProject } from "@/lib/projects";
+import { savePayment } from "../../pembayaran/actions";
 import { deleteCost, deleteProject, saveCost, updateItemProgress, updateProjectStatus } from "../actions";
+
+const DP_FIELDS: FieldDef[] = [
+  { name: "date", label: "Tanggal", type: "date", required: true },
+  { name: "amount", label: "Nominal DP (Rp)", type: "money", required: true },
+  { name: "method", label: "Metode" },
+  { name: "notes", label: "Keterangan" },
+];
 
 export async function generateMetadata({ params }: PageProps<"/proyek/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -83,6 +91,15 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
             />
             {canEdit && (
               <>
+                <EntityDialog
+                  title={`Catat DP ${p.code.split("/")[0]}`}
+                  trigger="Catat DP"
+                  triggerVariant="outline"
+                  fields={DP_FIELDS}
+                  hidden={{ projectId: p.id, type: "DP" }}
+                  values={{ date: todayInput(), method: "Transfer" }}
+                  action={savePayment}
+                />
                 <Button variant="outline" asChild>
                   <Link href={`/proyek/${p.id}/ubah`}>Ubah</Link>
                 </Button>
