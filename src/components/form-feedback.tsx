@@ -19,6 +19,25 @@ export function useFormToast(state: FormState, onSuccess?: () => void) {
   }, [state.at]);
 }
 
+type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
+
+/**
+ * Bungkus server action agar notifikasi tampil segera setelah selesai — tetap muncul walau
+ * komponen form-nya hilang karena halaman berubah (mis. tombol "Tandai dibayar" tidak tampil lagi).
+ */
+export function withToast(action: Action, onSuccess?: () => void): Action {
+  return async (prev, formData) => {
+    const result = await action(prev, formData);
+    if (result.ok) {
+      if (result.message) toast.success(result.message);
+      onSuccess?.();
+    } else if (result.error) {
+      toast.error(result.error);
+    }
+    return result;
+  };
+}
+
 export function FieldError({ state, name }: { state: FormState; name: string }) {
   const errors = state.fieldErrors?.[name];
   if (!errors?.length) return null;

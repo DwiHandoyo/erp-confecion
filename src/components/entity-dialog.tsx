@@ -11,7 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { useFormToast } from "@/components/form-feedback";
+import { withToast } from "@/components/form-feedback";
 import { type FieldDef, FormField } from "@/components/fields";
 import type { FormState } from "@/lib/form";
 
@@ -32,8 +32,8 @@ function EntityForm({
   onDone: () => void;
   submitLabel: string;
 }) {
-  const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
-  useFormToast(state, onDone);
+  const [wrapped] = useState(() => withToast(action, onDone));
+  const [state, formAction, pending] = useActionState<FormState, FormData>(wrapped, {});
 
   return (
     <form action={formAction} className="space-y-4">
