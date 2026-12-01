@@ -197,16 +197,20 @@ tariff_changes    project_id, project_item_id?, tarif_lama, tarif_baru, user_id,
 | Fase | Isi | Estimasi |
 |---|---|---|
 | **0. Setup** ✅ | Project, DB, auth, layout + menu, Pengaturan (Info Perusahaan, hari tutup buku gaji), lookups | **Selesai 30 Nov 2026** |
-| **1. Master Data** | Pelanggan, Supplier, Karyawan, Produk (kode unik), Aset, Bahan baku | 1 minggu |
-| **2. Proyek & HPP** | List Proyek + Detail Proyek, tarif jahit, HPP (labor jahit otomatis dari tarif), status | 1–1,5 minggu |
-| **3. Produksi** | Cutting, Laporan Kerja Harian (ambil/setor/reject), absensi harian, progress per proyek | 1,5 minggu |
-| **4. Gudang & Pembelian** | Stok Bahan Baku, Pembelian Bahan (PO), pemakaian bahan dari HPP, status stok minimum | 1 minggu |
-| **5. Pengiriman & Penagihan** | Surat Jalan + PDF + konfirmasi diterima; Invoice gabungan + PDF; Pembayaran/termin, DP | 1,5–2 minggu |
-| **6. Gaji & Keuangan** | Penggajian mingguan + slip PDF, OPEX/kas harian, Arus Kas otomatis, Anggaran vs realisasi | 1,5 minggu |
-| **7. Retur, Dashboard & Migrasi** | Retur & Perbaikan (otomatis ke OPEX/stok); Dashboard Proyek & Keuangan (Accrual/Cash, tier pelanggan); import Excel lama | 1,5 minggu |
+| **1. Master Data** ✅ | Pelanggan, Supplier, Karyawan, Produk (kode unik), Aset, Bahan baku | **Selesai 1 Des 2026** |
+| **2. Proyek & HPP** ✅ | List Proyek + Detail Proyek, tarif jahit, HPP (labor jahit otomatis dari tarif), status | **Selesai 1 Des 2026** |
+| **3. Produksi** ✅ | Cutting, Laporan Kerja Harian (hasil kerja + reject), absensi harian, progress per proyek | **Selesai 1 Des 2026** |
+| **4. Gudang & Pembelian** ✅ | Stok Bahan Baku, Pembelian Bahan (PO), pemakaian bahan dari HPP, status stok minimum | **Selesai 1 Des 2026** |
+| **5. Pengiriman & Penagihan** ✅ | Surat Jalan + PDF + konfirmasi diterima; Invoice gabungan + PDF; Pembayaran/termin, DP | **Selesai 1 Des 2026** |
+| **6. Gaji & Keuangan** ✅ | Penggajian mingguan + slip PDF, OPEX/kas harian, Arus Kas otomatis, Anggaran vs realisasi | **Selesai 1 Des 2026** |
+| **7. Retur, Dashboard & Migrasi** ✅ | Retur & Perbaikan (otomatis ke OPEX/stok); Dashboard Proyek & Keuangan (Accrual/Cash, tier pelanggan); import Excel lama | **Selesai 1 Des 2026** |
 | **8. Uji coba paralel** | Dipakai berdampingan dengan Excel, perbaiki, lalu Excel dipensiunkan | 2–4 minggu |
 
-**Total fase 0–7 sekitar 10–11 minggu** untuk satu developer, ditambah masa uji coba. Modul inti (fase 0–3 dan 5) sudah bisa mulai dipakai sekitar minggu ke-7.
+**Status 1 Des 2026: fase 0–7 selesai** dan lolos uji otomatis di browser (121 skenario, dijalankan ulang dari database kosong). Tinggal Fase 8: deploy ke Render + Supabase, import Excel lama, lalu uji coba paralel dengan Excel.
+
+Catatan dari import Excel lama:
+- Tarif jahit di sheet HPP berbeda dengan tarif yang dibayar di Laporan Kerja. Import memakai keduanya apa adanya (tarif proyek dari sheet HPP, laporan kerja dari Laporan Kerja Harian). Setelah tarif yang benar disepakati, ubah tarif proyek dan centang "perbarui laporan kerja".
+- Pada satu proyek, qty di List Proyek berbeda 1 pcs dengan total Detail Proyek. Aplikasi selalu memakai total Detail Proyek.
 
 ### Definisi selesai (dicocokkan dengan Excel)
 - Omset, HPP, dan Profit setiap proyek lama = angka di sheet List Proyek.

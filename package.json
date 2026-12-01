@@ -13,7 +13,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "import:excel": "tsx scripts/import-excel.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -38,6 +39,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9",
     "eslint-config-next": "^16.4.6",
+    "exceljs": "^4.4.0",
     "prisma": "^6.19.3",
     "shadcn": "^4.23.1",
     "tailwindcss": "^4",

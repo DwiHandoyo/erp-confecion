@@ -30,8 +30,8 @@ export type ProjectWithRelations = Prisma.ProjectGetPayload<{ include: typeof pr
 export function summarizeItem(item: ProjectWithRelations["items"][number], project: { sewingRate: number }) {
   const rate = effectiveRate(item, project);
   const laborActual = item.workLogs.reduce((s, l) => s + l.total, 0);
-  const hasLogs = item.workLogs.length > 0;
   const produced = item.workLogs.filter((l) => l.workType === PRODUCTION_WORK_TYPE).reduce((s, l) => s + l.qty, 0);
+  const remaining = Math.max(item.qty - produced, 0);
   return {
     rate,
     subtotal: item.qty * item.unitPrice,
@@ -39,9 +39,9 @@ export function summarizeItem(item: ProjectWithRelations["items"][number], proje
     produced,
     shipped: item.deliveryItems.reduce((s, d) => s + d.qty, 0),
     invoiced: item.invoiceItems.reduce((s, i) => s + i.qty, 0),
-    /** Sebelum ada laporan kerja: estimasi qty × tarif. Sesudahnya: total upah aktual. */
-    labor: hasLogs ? laborActual : item.qty * rate,
-    laborIsEstimate: !hasLogs,
+    /** Upah aktual dari laporan kerja + estimasi (sisa qty belum dijahit × tarif). */
+    labor: laborActual + remaining * rate,
+    laborIsEstimate: remaining > 0,
   };
 }
 

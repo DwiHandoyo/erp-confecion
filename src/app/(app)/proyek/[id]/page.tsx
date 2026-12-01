@@ -133,7 +133,7 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
         {canEdit ? (
           <>
             <Stat label="Omset" value={formatRupiah(s.omset)} />
-            <Stat label="HPP" value={formatRupiah(s.hpp)} hint={s.laborIsEstimate ? "upah jahit sebagian estimasi" : "aktual"} />
+            <Stat label="HPP" value={formatRupiah(s.hpp)} hint={s.laborIsEstimate ? "termasuk estimasi sisa jahitan" : "aktual"} />
             <Stat label="Profit" value={formatRupiah(s.profit)} tone={s.profit >= 0 ? "positive" : "negative"} />
             <Stat label="HPP / pcs" value={formatRupiah(s.hppPerPcs)} />
             <Stat label="DP diterima" value={formatRupiah(s.dp)} hint={`Ditagih ${s.invoiced} pcs`} />
@@ -233,7 +233,7 @@ export default async function ProjectDetailPage({ params, searchParams }: PagePr
                 <TableCell>–</TableCell>
                 <TableCell>Labor Cost</TableCell>
                 <TableCell>
-                  Upah jahit {s.laborIsEstimate && <Badge variant="outline">sebagian estimasi qty × tarif</Badge>}
+                  Upah jahit {s.laborIsEstimate && <Badge variant="outline">termasuk estimasi sisa qty × tarif</Badge>}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{s.qty} pcs</TableCell>
                 <TableCell />

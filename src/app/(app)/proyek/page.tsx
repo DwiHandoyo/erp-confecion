@@ -133,7 +133,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/proyek"
         </Table>
       </Card>
       {canSeeMoney && (
-        <p className="mt-2 text-xs text-muted-foreground">* HPP masih memakai estimasi upah jahit (belum ada laporan kerja).</p>
+        <p className="mt-2 text-xs text-muted-foreground">* HPP masih memuat estimasi upah jahit untuk qty yang belum dijahit (sisa qty × tarif).</p>
       )}
     </>
   );
